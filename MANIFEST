@@ -1,0 +1,3 @@
+REPO infinity
+LOAD infinity.yaml infinity-example.yaml infinity-stack.yaml
+ENTRY infinity/example

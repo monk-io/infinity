@@ -1,0 +1,129 @@
+namespace: infinity
+
+stack:
+  defines: runnable
+  inherits: infinity/base
+
+  metadata:
+    name: Infinity Standalone Stack
+    description: Production-oriented standalone Infinity deployment with durable storage and internal-only services. Infinity does not ship with default HTTP authentication, so this stack intentionally does not expose ingress or public host ports; applications should connect over Monk service connections or inherit this stack behind an authenticated private edge.
+    tags: database, vector-search, standalone, production
+
+  variables:
+    image-tag:
+      type: string
+      value: nightly
+      description: Public docker.io/infiniflow/infinity image tag to run.
+    http-port:
+      type: int
+      value: 23820
+      description: Port where Infinity serves its HTTP API inside the container.
+    client-port:
+      type: int
+      value: 23817
+      description: Port where Infinity serves its SDK client protocol inside the container.
+    postgres-port:
+      type: int
+      value: 5432
+      description: Port where Infinity serves its PostgreSQL-compatible protocol inside the container.
+    volume-kind:
+      type: string
+      value: local
+      description: Monk persistent volume kind for Infinity data.
+    volume-name:
+      type: string
+      value: infinity-stack-data
+      description: Persistent volume name for the standalone Infinity stack.
+    volume-size:
+      type: int
+      value: 50
+      description: Persistent volume size in GB for production-oriented Infinity data durability.
+
+  containers:
+    infinity:
+      image: docker.io/infiniflow/infinity
+      image-tag: <- $image-tag
+      restart: unless-stopped
+      ulimits:
+        nofile:
+          soft: 500000
+          hard: 500000
+      mounted-volumes:
+        data:
+          path: /var/infinity
+      logs:
+        quota: 100M
+        count: 5
+
+  volumes:
+    data:
+      kind: <- $volume-kind
+      name: <- $volume-name
+      size: <- $volume-size
+
+  services:
+    client:
+      container: infinity
+      port: <- $client-port
+      protocol: tcp
+      description: Internal Infinity SDK client protocol endpoint for application connections.
+    http:
+      container: infinity
+      port: <- $http-port
+      protocol: tcp
+      description: Internal Infinity HTTP API endpoint used for readiness checks, administration, and REST clients.
+    postgres:
+      container: infinity
+      port: <- $postgres-port
+      protocol: tcp
+      description: Internal PostgreSQL-compatible endpoint for clients that use the PostgreSQL wire protocol.
+
+  checks:
+    readiness:
+      code: http-get("http://localhost:23820/admin/node/current") error? not
+      period: 5
+      attempts: 36
+
+stack-local:
+  defines: runnable
+  inherits: infinity/stack
+
+  metadata:
+    name: Infinity Standalone Local Stack
+    description: Local verification flavor of the standalone Infinity stack. It publishes distinct non-privileged host ports for HTTP and SDK checks while keeping the PostgreSQL-compatible service internal.
+    tags: database, vector-search, standalone, local
+
+  variables:
+    volume-name:
+      type: string
+      value: infinity-stack-local-data
+      description: Persistent volume name for the local standalone verification flavor.
+    client-host-port:
+      type: int
+      value: 23818
+      description: Host port published for the Infinity SDK client protocol in the local standalone flavor.
+    http-host-port:
+      type: int
+      value: 23821
+      description: Host port published for the Infinity HTTP API in the local standalone flavor.
+
+  services:
+    client:
+      container: infinity
+      port: <- $client-port
+      protocol: tcp
+      publish: true
+      host-port: <- $client-host-port
+      description: Published local Infinity SDK client protocol endpoint for standalone stack verification.
+    http:
+      container: infinity
+      port: <- $http-port
+      protocol: tcp
+      publish: true
+      host-port: <- $http-host-port
+      description: Published local Infinity HTTP API endpoint for standalone stack verification.
+    postgres:
+      container: infinity
+      port: <- $postgres-port
+      protocol: tcp
+      description: Internal PostgreSQL-compatible endpoint for dependent Monk workloads.

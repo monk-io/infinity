@@ -1,0 +1,45 @@
+namespace: infinity
+
+example:
+  defines: runnable
+  inherits: infinity/base
+
+  metadata:
+    name: Infinity Component Example
+    description: Local component example that inherits the reusable Infinity base and publishes non-privileged host ports so SDK and HTTP clients can verify and use the database from the host. No external backing service is required because Infinity is a single-binary database.
+    tags: database, vector-search, component-example, local
+
+  variables:
+    volume-name:
+      type: string
+      value: infinity-example-data
+      description: Persistent volume name for the local component example.
+    client-host-port:
+      type: int
+      value: 23817
+      description: Host port published for the Infinity SDK client protocol in this local component example.
+    http-host-port:
+      type: int
+      value: 23820
+      description: Host port published for the Infinity HTTP API in this local component example.
+
+  services:
+    client:
+      container: infinity
+      port: <- $client-port
+      protocol: tcp
+      publish: true
+      host-port: <- $client-host-port
+      description: Published local Infinity SDK client protocol endpoint for host-side examples and tests.
+    http:
+      container: infinity
+      port: <- $http-port
+      protocol: tcp
+      publish: true
+      host-port: <- $http-host-port
+      description: Published local Infinity HTTP API endpoint for host-side verification and REST clients.
+    postgres:
+      container: infinity
+      port: <- $postgres-port
+      protocol: tcp
+      description: Internal PostgreSQL-compatible endpoint for dependent Monk workloads.
