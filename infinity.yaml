@@ -1,0 +1,86 @@
+namespace: infinity
+
+base:
+  defines: runnable
+
+  metadata:
+    name: Infinity
+    description: Reusable Infinity database component using the public Infinity container image. Infinity is self-contained and provides dense vector, sparse vector, tensor, full-text, and hybrid search services. This base keeps services internal so applications can connect over Monk service connections; use infinity/example or infinity/stack-local for local published ports.
+    tags: database, vector-search, full-text-search, hybrid-search, rag
+    website: https://infiniflow.org/
+    source: https://github.com/infiniflow/infinity
+
+  variables:
+    image-tag:
+      type: string
+      value: nightly
+      description: Public docker.io/infiniflow/infinity image tag to run.
+    http-port:
+      type: int
+      value: 23820
+      description: Port where Infinity serves its HTTP API inside the container.
+    client-port:
+      type: int
+      value: 23817
+      description: Port where Infinity serves its SDK client protocol inside the container.
+    postgres-port:
+      type: int
+      value: 5432
+      description: Port where Infinity serves its PostgreSQL-compatible protocol inside the container.
+    volume-kind:
+      type: string
+      value: local
+      description: Monk persistent volume kind for Infinity data.
+    volume-name:
+      type: string
+      value: infinity-data
+      description: Persistent volume name used for Infinity storage.
+    volume-size:
+      type: int
+      value: 20
+      description: Persistent volume size in GB for Infinity data, logs, WAL, snapshots, catalog, and temporary files.
+
+  containers:
+    infinity:
+      image: docker.io/infiniflow/infinity
+      image-tag: <- $image-tag
+      restart: unless-stopped
+      ulimits:
+        nofile:
+          soft: 500000
+          hard: 500000
+      mounted-volumes:
+        data:
+          path: /var/infinity
+      logs:
+        quota: 100M
+        count: 5
+
+  volumes:
+    data:
+      kind: <- $volume-kind
+      name: <- $volume-name
+      size: <- $volume-size
+
+  services:
+    client:
+      container: infinity
+      port: <- $client-port
+      protocol: tcp
+      description: Internal Infinity SDK client protocol endpoint for application connections.
+    http:
+      container: infinity
+      port: <- $http-port
+      protocol: tcp
+      description: Internal Infinity HTTP API endpoint used for readiness checks, administration, and REST clients.
+    postgres:
+      container: infinity
+      port: <- $postgres-port
+      protocol: tcp
+      description: Internal PostgreSQL-compatible endpoint for clients that use the PostgreSQL wire protocol.
+
+  checks:
+    readiness:
+      code: http-get("http://localhost:23820/admin/node/current") error? not
+      period: 5
+      attempts: 36
