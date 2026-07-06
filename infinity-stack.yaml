@@ -38,6 +38,9 @@ stack:
       type: int
       value: 50
       description: Persistent volume size in GB for production-oriented Infinity data durability.
+    self-path:
+      type: string
+      value: <- self-path
 
   containers:
     infinity:
@@ -80,7 +83,7 @@ stack:
 
   checks:
     readiness:
-      code: http-get("http://localhost:23820/admin/node/current") error? not
+      code: http-get-service($self-path, "http", "/admin/node/current") get-member("status") 200 equal?
       period: 5
       attempts: 36
 
