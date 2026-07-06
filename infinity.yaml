@@ -39,6 +39,9 @@ base:
       type: int
       value: 20
       description: Persistent volume size in GB for Infinity data, logs, WAL, snapshots, catalog, and temporary files.
+    self-path:
+      type: string
+      value: <- self-path
 
   containers:
     infinity:
@@ -81,6 +84,6 @@ base:
 
   checks:
     readiness:
-      code: http-get("http://localhost:23820/admin/node/current") error? not
+      code: http-get-service($self-path, "http", "/admin/node/current") get-member("status") 200 equal?
       period: 5
       attempts: 36
