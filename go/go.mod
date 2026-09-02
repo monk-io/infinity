@@ -1,5 +1,5 @@
 module github.com/infiniflow/infinity-go-sdk
 
-go 1.23
+go 1.25
 
-require github.com/apache/thrift v0.22.0
+require github.com/apache/thrift v0.24.0
